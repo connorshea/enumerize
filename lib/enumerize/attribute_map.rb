@@ -10,7 +10,11 @@ module Enumerize
     end
 
     def [](name)
-      @attributes[name.to_s]
+      # Symbol#name returns a frozen, interned string without allocating, so a
+      # symbol key (the common case from generated readers/writers, which pass
+      # symbol literals) avoids duping a new String on every lookup. Strings and
+      # everything else still go through to_s.
+      @attributes[name.is_a?(Symbol) ? name.name : name.to_s]
     end
 
     def <<(attr)
