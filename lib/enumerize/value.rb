@@ -14,20 +14,11 @@ module Enumerize
       @value = value.nil? ? name.to_s : value
 
       super(name.to_s)
-
-      @i18n_keys = @attr.i18n_scopes.map do |s|
-        scope = Utils.call_if_callable(s, @value)
-
-        :"#{scope}.#{self}"
-      end
-      @i18n_keys << :"enumerize.defaults.#{@attr.name}.#{self}"
-      @i18n_keys << :"enumerize.#{@attr.name}.#{self}"
-      @i18n_keys << ActiveSupport::Inflector.humanize(ActiveSupport::Inflector.underscore(self)) # humanize value if there are no translations
-      @i18n_keys
     end
 
     def text
-      I18n.t(@i18n_keys[0], :default => @i18n_keys[1..-1]) if @i18n_keys
+      keys = i18n_keys
+      I18n.t(keys[0], :default => keys[1..-1])
     end
 
     def ==(other)
@@ -43,6 +34,22 @@ module Enumerize
     end
 
     private
+
+    # Built lazily (and not memoized) so that values whose +text+ is never
+    # rendered don't retain an array of i18n keys plus a humanized fallback
+    # string. Recomputing here is cheap relative to the I18n.t lookup it feeds,
+    # and keeps frozen Value instances free of per-instance mutation.
+    def i18n_keys
+      keys = @attr.i18n_scopes.map do |s|
+        scope = Utils.call_if_callable(s, @value)
+
+        :"#{scope}.#{self}"
+      end
+      keys << :"enumerize.defaults.#{@attr.name}.#{self}"
+      keys << :"enumerize.#{@attr.name}.#{self}"
+      keys << ActiveSupport::Inflector.humanize(ActiveSupport::Inflector.underscore(self)) # humanize value if there are no translations
+      keys
+    end
 
     def predicate_call(value)
       value == self
